@@ -31,32 +31,30 @@ def parse_asm_file(filepath):
             program.append({'opcode': op, 'operand': operand})
     return program
 
-def assemble_to_bytes(program):
-    pass
-
-def format_instruction_for_test(instr):
+def encode_instruction(instr):
     op = instr['opcode']
     operand = instr['operand']
     a = OPCODES[op]
+
     if op == 'NOT':
         b0 = a | ((operand & 0x7F) << 7)
         b1 = (operand >> 7) & 0xFF
-        b2 = (operand >> 15) & 0xFF
-        return [b0 & 0xFF, b1, b2]
+        b2 = (operand >> 15) & 0xFF  
+        return bytes([b0 & 0xFF, b1, b2])
     else:
         b0 = a | ((operand & 0x7F) << 7)
         b1 = (operand >> 7) & 0xFF
         b2 = (operand >> 15) & 0xFF
         b3 = (operand >> 23) & 0xFF
         b4 = (operand >> 31) & 0xFF
-        return [b0 & 0xFF, b1, b2, b3, b4]
+        return bytes([b0 & 0xFF, b1, b2, b3, b4])
 
-def bytes_to_hex_str(byte_list):
-    return ', '.join(f'0x{b:02X}' for b in byte_list)
+def bytes_to_hex_str(byte_data):
+    return ', '.join(f'0x{b:02X}' for b in byte_data)
 
 def main():
     if len(sys.argv) not in (3, 4):
-        print("Usage: python a_cli.py <input.asm.csv> <output.bin> [--test]")
+        print("Usage: py a_cli.py <input.asm.csv> <output.bin> [--test]")
         sys.exit(1)
 
     input_path = sys.argv[1]
@@ -73,16 +71,22 @@ def main():
         print(f"Parsing error: {e}")
         sys.exit(1)
 
+    binary_data = bytearray()
+    for instr in program:
+        binary_data.extend(encode_instruction(instr))
+
     if test_mode:
-        print("Internal representation (for testing):")
+        print("Machine code (as in specification):")
+        offset = 0
         for i, instr in enumerate(program):
-            byte_repr = format_instruction_for_test(instr)
-            hex_str = bytes_to_hex_str(byte_repr)
+            instr_bytes = encode_instruction(instr)
+            hex_str = bytes_to_hex_str(instr_bytes)
             print(f"Instruction {i}: {instr['opcode']} {instr['operand']} → [{hex_str}]")
+            offset += len(instr_bytes)
     else:
         with open(output_path, 'wb') as f:
-            pass
-        print(f"Assembly successful. Output written to {output_path} (dummy for now).")
+            f.write(binary_data)
+        print(f"Binary file '{output_path}' written. Size: {len(binary_data)} bytes.")
 
 if __name__ == '__main__':
     main()
